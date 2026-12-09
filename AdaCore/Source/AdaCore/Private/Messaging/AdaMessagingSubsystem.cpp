@@ -61,7 +61,7 @@ DEFINE_FUNCTION(UAdaMessagingSubsystem::execK2_BroadcastMessage)
 
 	P_FINISH;
 
-	if (ensure((StructProp != nullptr) && (StructProp->Struct != nullptr) && (MessagePtr != nullptr)))
+	if (A_ENSURE((StructProp != nullptr) && (StructProp->Struct != nullptr) && (MessagePtr != nullptr)))
 	{
 		P_THIS->BroadcastMessageInternal(StructProp->Struct, MessagePtr, Actor);
 	}

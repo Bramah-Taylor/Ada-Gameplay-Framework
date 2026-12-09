@@ -214,14 +214,14 @@ protected:
 	// #TODO(Ada.Gameplay.Optimisation): Reserve memory & define allocator?
 	TSparseArray<FAdaAttribute> Attributes;
 
-	// #TODO(Ada.Gameplay.Optimisation) TSparseArray has poorer performance for iteration due to non-contiguous allocation.
+	// #TODO(Ada.Gameplay.Optimisation): TSparseArray has poorer performance for iteration due to non-contiguous allocation.
 	// FAdaAttributeModifier is a nullable type and should be trivially relocatable, so we can bypass both the pointer and index
 	// instability of TArray by wrapping it in a collection type that allocates and frees instances for us.
 	// That would mean either never shrinking or implementing our own shrinking method.
 	// A generic collection type for this would prove beneficial.
 	TSparseArray<FAdaAttributeModifier> ActiveModifiers;
 
-	// #TODO(Ada.Gameplay.Optimisation) TSparseArray has poorer performance for iteration due to non-contiguous allocation.
+	// #TODO(Ada.Gameplay.Optimisation): TSparseArray has poorer performance for iteration due to non-contiguous allocation.
 	// See above, use a collection of UObject pointers and then we can do away with TStrongObjectPtr.
 	TSparseArray<TStrongObjectPtr<UAdaStatusEffect>> ActiveStatusEffects;
 

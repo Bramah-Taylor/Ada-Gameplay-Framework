@@ -76,3 +76,6 @@ DerivedDataCache/*
 /AdaCore/Intermediate
 /AdaGameplay/Binaries
 /AdaGameplay/Intermediate
+
+# Claude Code guidance for this plugin is versioned in the host project's repo, not here
+/CLAUDE.md
