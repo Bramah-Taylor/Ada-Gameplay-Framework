@@ -8,6 +8,9 @@ public class AdaGameplay : ModuleRules
 	{
 		PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
 		CppStandard = CppStandardVersion.Latest;
+
+		// Always compile each file as its own translation unit, regardless of UBT's git working set.
+		bUseUnity = false;
 		
 		PublicIncludePaths.AddRange(new string[] 
 		{

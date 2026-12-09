@@ -12,8 +12,10 @@ class ADAGAMEPLAY_API UAdaTickManager : public UWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	// Begin UWorldSubsystem overrides.
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
+	// End UWorldSubsystem overrides.
 
 	void RegisterTickFunction(const UObject* const Object, const TFunction<void(const uint64&)>& TickFunction);
 	void UnregisterTickFunction(const UObject* const Object);
