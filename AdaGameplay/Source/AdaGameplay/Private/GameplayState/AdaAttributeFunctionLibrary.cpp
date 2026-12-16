@@ -96,7 +96,14 @@ bool UAdaAttributeFunctionLibrary::IsModifierValid(const FAdaAttributeModifierSp
 		OutErrors.Add("Invalid delegate config.");
 	}
 
-	return bValidConfig && bValidClampingConfig && bValidDelegateConfig;
+	// Data-curve modifiers look their curve up by tag. Whether the tag has a row is checked at runtime, since registry names are overridable.
+	const bool bValidCurveConfig = Modifier.CalculationType != EAdaAttributeModCalcType::SetByData || Modifier.ModifierCurveTag.IsValid();
+	if (!bValidCurveConfig)
+	{
+		OutErrors.Add("Data curve modifier has no curve tag.");
+	}
+
+	return bValidConfig && bValidClampingConfig && bValidDelegateConfig && bValidCurveConfig;
 }
 
 bool UAdaAttributeFunctionLibrary::IsModifierClampingValid(const FAdaAttributeModifierSpec& Modifier)

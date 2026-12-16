@@ -18,6 +18,9 @@ struct FAdaAttributeSet : public FAdaTaggedTableRow
 public:
 	// Begin FAdaTaggedTableRow overrides.
 	virtual FGameplayTag GetRowTag() const override { return SetTag; };
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif // WITH_EDITOR
 	// End FAdaTaggedTableRow overrides.
 
 public:

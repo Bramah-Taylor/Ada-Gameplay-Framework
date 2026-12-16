@@ -355,6 +355,9 @@ struct ADAGAMEPLAY_API FAdaAttributeCurveModifierRow : public FAdaTaggedTableRow
 public:
 	// Begin FAdaTaggedTableRow overrides.
 	virtual FGameplayTag GetRowTag() const override { return CurveTag; };
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif // WITH_EDITOR
 	// End FAdaTaggedTableRow overrides.
 
 public:

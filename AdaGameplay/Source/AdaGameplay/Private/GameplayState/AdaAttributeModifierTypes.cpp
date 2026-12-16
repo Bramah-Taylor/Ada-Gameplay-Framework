@@ -7,8 +7,11 @@
 #include "GameplayState/AdaStatusEffect.h"
 #include "Debug/AdaAssertionMacros.h"
 #include "GameplayState/AdaAttributeFunctionLibrary.h"
+#include "Misc/DataValidation.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(AdaAttributeModifierTypes)
+
+#define LOCTEXT_NAMESPACE "AdaAttributeModifierTypes"
 
 void FAdaAttributeModifierSpec::SetPeriodicData(uint8 InInterval, uint32 InDuration, bool bApplyOnAdd, bool bApplyOnRemoval)
 {
@@ -335,3 +338,39 @@ bool FAdaAttributeModifierHandle::Remove()
 
 	return OwningStateComponent->RemoveModifier(*this);
 }
+
+#if WITH_EDITOR
+EDataValidationResult FAdaAttributeCurveModifierRow::IsDataValid(FDataValidationContext& Context) const
+{
+	EDataValidationResult Result = Super::IsDataValid(Context);
+
+	const FText CurveName = FText::FromName(CurveTag.GetTagName());
+
+	if (!IsValid(Curve))
+	{
+		Context.AddError(FText::Format(LOCTEXT("NoCurve", "{0}: No curve is set, so modifiers using this row have no values."), CurveName));
+		return EDataValidationResult::Invalid;
+	}
+
+	const FRichCurve& FloatCurve = Curve->FloatCurve;
+	if (FloatCurve.GetNumKeys() == 0)
+	{
+		Context.AddError(FText::Format(LOCTEXT("NoCurveKeys", "{0}: Curve {1} has no keys, so it always returns 0."), CurveName, FText::FromString(Curve->GetName())));
+		return EDataValidationResult::Invalid;
+	}
+
+	// Modifiers sample the curve with a progress from 0 to 1.
+	float MinTime = 0.0f;
+	float MaxTime = 0.0f;
+	FloatCurve.GetTimeRange(MinTime, MaxTime);
+	if (!FMath::IsNearlyEqual(MinTime, 0.0f) || !FMath::IsNearlyEqual(MaxTime, 1.0f))
+	{
+		Context.AddWarning(FText::Format(LOCTEXT("CurveKeyRange", "{0}: Curve {1} is keyed from {2} to {3}, but modifiers only sample it from 0 to 1."),
+			CurveName, FText::FromString(Curve->GetName()), FText::AsNumber(MinTime), FText::AsNumber(MaxTime)));
+	}
+
+	return Result;
+}
+#endif // WITH_EDITOR
+
+#undef LOCTEXT_NAMESPACE
