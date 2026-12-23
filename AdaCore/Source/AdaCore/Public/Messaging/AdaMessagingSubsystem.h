@@ -26,10 +26,13 @@ private:
 	UPROPERTY(Transient)
 	FName Channel = NAME_None;
 
+	// The actor whose messages we're listening for. Unset when listening for messages from anyone.
+	FObjectKey ActorKey;
+
 	UPROPERTY(Transient)
 	int32 ID = 0;
 
-	FAdaMessageListenerHandle( const FName InChannel, const int32 InID) : Channel(InChannel), ID(InID) {}
+	FAdaMessageListenerHandle(const FName InChannel, const FObjectKey InActorKey, const int32 InID) : Channel(InChannel), ActorKey(InActorKey), ID(InID) {}
 };
 
 DECLARE_LOG_CATEGORY_EXTERN(LogAdaMessagingSubsystem, Log, All);
@@ -58,6 +61,8 @@ public:
 	/// @brief	Broadcast a message of the specified type.
 	/// @param	Message			The message to send to listeners.
 	/// @param	OwningActor		Optional param which will limit the broadcast of this message to listeners who are listening only for this specific actor.
+	/// @note	Callbacks can safely register and unregister listeners and broadcast messages. A listener registered during a broadcast first
+	///			hears the next one.
 	template <typename FMessageStructType>
 	void BroadcastMessage(const FMessageStructType& Message, const AActor* const OwningActor = nullptr)
 	{
@@ -101,7 +106,8 @@ public:
 	}
 
 	/// @brief	Remove a message listener previously registered by RegisterListener.
-	/// @param	Handle			The handle returned by RegisterListener.
+	/// @param	Handle			The handle returned by RegisterListener, which is invalid afterwards.
+	/// @note	An unregistered listener is never called, even if its message is being broadcast at the time.
 	void UnregisterListener(FAdaMessageListenerHandle& Handle);
 
 protected:
@@ -119,7 +125,7 @@ private:
 	// Internal helper for registering a message listener.
 	FAdaMessageListenerHandle RegisterListenerInternal(TFunction<void(const UScriptStruct*, const void*)>&& Callback, const UScriptStruct* StructType, const AActor* const Actor = nullptr);
 
-	void UnregisterListenerInternal(const FName Channel, const int32 HandleID);
+	void UnregisterListenerInternal(const FName Channel, const FObjectKey ActorKey, const int32 HandleID);
 
 private:
 	struct FMessageListenerData
@@ -134,8 +140,14 @@ private:
 	struct FChannelListenerList
 	{
 		TArray<FMessageListenerData> Listeners;
-		int32 HandleID = 0;
 	};
+
+	// An unset actor key means the listeners for messages from anyone.
+	const FChannelListenerList* FindListenerList(const FName Channel, const FObjectKey ActorKey) const;
+	bool IsListenerRegistered(const FName Channel, const FObjectKey ActorKey, const int32 HandleID) const;
+
+	// Shared by every list, so that a handle can only ever match its own listener.
+	int32 LatestHandleID = 0;
 
 	// We still use 'channels' internally using script struct FNames for safe struct type identification.
 	using TListenerMap = TMap<FName, FChannelListenerList>;

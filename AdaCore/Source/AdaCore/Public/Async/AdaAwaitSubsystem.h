@@ -51,10 +51,12 @@ public:
 	/// @param	ListenerHandle	The handle for the callback associated with a specific condition.
 	/// @note	It's only necessary to unregister when the condition hasn't been met, for example if we're cleaning up the listening actor.
 	///			The subsystem itself handles cleaning up of listeners when conditions are met.
+	///			An unregistered listener is never called, even if its condition is being notified at the time.
 	void UnregisterListener(FAdaAwaitListenerHandle& ListenerHandle);
 	
 	/// @brief	Notify listeners that the specified condition has been met.
 	/// @param	ConditionTag	The condition that has been satisfied.
+	/// @note	Callbacks can safely register and unregister listeners, register sub-conditions and meet other conditions.
 	void NotifyConditionMet(const FGameplayTag ConditionTag);
 	
 	/// @brief	Add a sub-condition that must be met before the primary condition is satisfied.
@@ -63,6 +65,8 @@ public:
 	/// @param	ConditionTag	The primary condition we're adding a sub-condition to.
 	/// @param	SubConditionTag	The sub-condition that will form part of the primary condition.
 	/// @note	Multiple systems can register sub-conditions to the same primary condition independently.
+	///			Registering a sub-condition that's already met is an error and does nothing, so check HasConditionBeenMet first. It can't meet the
+	///			primary condition, because other systems may still be about to add theirs.
 	void RegisterSubCondition(const FGameplayTag ConditionTag, const FGameplayTag SubConditionTag);
 	
 	/// @brief	Add sub-conditions that must be met before the primary condition is satisfied.
@@ -71,6 +75,8 @@ public:
 	/// @param	ConditionTag	The primary condition we're adding a sub-condition to.
 	/// @param	SubConditions	The sub-conditions that will form part of the primary condition.
 	/// @note	Multiple systems can register sub-conditions to the same primary condition independently.
+	///			Sub-conditions that are already met are ignored, and the primary condition waits for the rest. If they're all met already, that's
+	///			an error and does nothing, as for RegisterSubCondition.
 	void RegisterSubConditions(const FGameplayTag ConditionTag, const FGameplayTagContainer& SubConditions);
 	
 	/// @brief	Register a callback to be notified when the condition is met.

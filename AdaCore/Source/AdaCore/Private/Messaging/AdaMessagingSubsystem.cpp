@@ -21,6 +21,7 @@ UAdaMessagingSubsystem* UAdaMessagingSubsystem::Get(const UObject* WorldContextO
 void UAdaMessagingSubsystem::Deinitialize()
 {
 	ListenerMap.Reset();
+	ActorChannels.Reset();
 
 	Super::Deinitialize();
 }
@@ -28,18 +29,21 @@ void UAdaMessagingSubsystem::Deinitialize()
 void UAdaMessagingSubsystem::BroadcastMessageInternal(const UScriptStruct* StructType, const void* MessageBytes, const AActor* const Actor)
 {
 	const FName Channel = FName(StructType->GetStructCPPName());
-	const FObjectKey ActorKey = FObjectKey(Actor);
-	TListenerMap& RelevantListenerMap = (IsValid(Actor)) ? ActorChannels.FindOrAdd(ActorKey) : ListenerMap;
-	
+	const FObjectKey ActorKey = IsValid(Actor) ? FObjectKey(Actor) : FObjectKey();
+
 	// Broadcast the message
-	if (const FChannelListenerList* List = RelevantListenerMap.Find(Channel))
+	if (const FChannelListenerList* const List = FindListenerList(Channel, ActorKey))
 	{
-		// Copy in case there are removals while handling callbacks
-		TArray<FMessageListenerData> ListenerArray(List->Listeners);
+		// Copy in case listeners are added or removed while handling callbacks
+		const TArray<FMessageListenerData> ListenerArray(List->Listeners);
 
 		for (const FMessageListenerData& Listener : ListenerArray)
 		{
-			Listener.ReceivedCallback(StructType, MessageBytes);
+			// An earlier callback may have unregistered this one
+			if (IsListenerRegistered(Channel, ActorKey, Listener.HandleID))
+			{
+				Listener.ReceivedCallback(StructType, MessageBytes);
+			}
 		}
 	}
 }
@@ -71,26 +75,25 @@ FAdaMessageListenerHandle UAdaMessagingSubsystem::RegisterListenerInternal(TFunc
 {
 	const FName Channel = FName(StructType->GetStructCPPName());
 
-	const FObjectKey ActorKey = FObjectKey(Actor);
-	TListenerMap& RelevantListenerMap = (IsValid(Actor)) ? ActorChannels.FindOrAdd(ActorKey) : ListenerMap;
-	
+	const FObjectKey ActorKey = IsValid(Actor) ? FObjectKey(Actor) : FObjectKey();
+	TListenerMap& RelevantListenerMap = (ActorKey == FObjectKey()) ? ListenerMap : ActorChannels.FindOrAdd(ActorKey);
+
 	FChannelListenerList& List = RelevantListenerMap.FindOrAdd(Channel);
 
 	FMessageListenerData& Entry = List.Listeners.AddDefaulted_GetRef();
 	Entry.ReceivedCallback = MoveTemp(Callback);
-	Entry.HandleID = ++List.HandleID;
+	Entry.HandleID = ++LatestHandleID;
 
-	return FAdaMessageListenerHandle(Channel, Entry.HandleID);
+	return FAdaMessageListenerHandle(Channel, ActorKey, Entry.HandleID);
 }
 
 void UAdaMessagingSubsystem::UnregisterListener(FAdaMessageListenerHandle& Handle)
 {
 	if (Handle.IsValid())
 	{
-		Handle.ID = 0;
-		Handle.Channel = NAME_None;
-		
-		UnregisterListenerInternal(Handle.Channel, Handle.ID);
+		UnregisterListenerInternal(Handle.Channel, Handle.ActorKey, Handle.ID);
+
+		Handle = FAdaMessageListenerHandle();
 	}
 	else
 	{
@@ -98,19 +101,44 @@ void UAdaMessagingSubsystem::UnregisterListener(FAdaMessageListenerHandle& Handl
 	}
 }
 
-void UAdaMessagingSubsystem::UnregisterListenerInternal(const FName Channel, const int32 HandleID)
+void UAdaMessagingSubsystem::UnregisterListenerInternal(const FName Channel, const FObjectKey ActorKey, const int32 HandleID)
 {
-	if (FChannelListenerList* ChannelListeners = ListenerMap.Find(Channel))
+	const bool bIsActorListener = (ActorKey != FObjectKey());
+
+	TListenerMap* const RelevantListenerMap = bIsActorListener ? ActorChannels.Find(ActorKey) : &ListenerMap;
+	if (RelevantListenerMap == nullptr)
 	{
-		int32 MatchIndex = ChannelListeners->Listeners.IndexOfByPredicate([ID = HandleID](const FMessageListenerData& Other) { return Other.HandleID == ID; });
+		return;
+	}
+
+	if (FChannelListenerList* const ChannelListeners = RelevantListenerMap->Find(Channel))
+	{
+		const int32 MatchIndex = ChannelListeners->Listeners.IndexOfByPredicate([HandleID](const FMessageListenerData& Other) { return Other.HandleID == HandleID; });
 		if (MatchIndex != INDEX_NONE)
 		{
-			ChannelListeners->Listeners.RemoveAtSwap(MatchIndex);
+			ChannelListeners->Listeners.RemoveAt(MatchIndex);
 		}
 
 		if (ChannelListeners->Listeners.IsEmpty())
 		{
-			ListenerMap.Remove(Channel);
+			RelevantListenerMap->Remove(Channel);
 		}
 	}
+
+	if (bIsActorListener && RelevantListenerMap->IsEmpty())
+	{
+		ActorChannels.Remove(ActorKey);
+	}
+}
+
+const UAdaMessagingSubsystem::FChannelListenerList* UAdaMessagingSubsystem::FindListenerList(const FName Channel, const FObjectKey ActorKey) const
+{
+	const TListenerMap* const RelevantListenerMap = (ActorKey == FObjectKey()) ? &ListenerMap : ActorChannels.Find(ActorKey);
+	return (RelevantListenerMap != nullptr) ? RelevantListenerMap->Find(Channel) : nullptr;
+}
+
+bool UAdaMessagingSubsystem::IsListenerRegistered(const FName Channel, const FObjectKey ActorKey, const int32 HandleID) const
+{
+	const FChannelListenerList* const List = FindListenerList(Channel, ActorKey);
+	return (List != nullptr) && List->Listeners.ContainsByPredicate([HandleID](const FMessageListenerData& Other) { return Other.HandleID == HandleID; });
 }

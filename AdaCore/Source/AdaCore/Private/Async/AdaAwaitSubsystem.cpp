@@ -47,7 +47,7 @@ void UAdaAwaitSubsystem::UnregisterListener(FAdaAwaitListenerHandle& ListenerHan
 	int32 MatchIndex = ListenerList->Listeners.IndexOfByPredicate([ID = ListenerHandle.HandleID](const FListenerData& Other) { return Other.HandleID == ID; });
 	if (MatchIndex != INDEX_NONE)
 	{
-		ListenerList->Listeners.RemoveAtSwap(MatchIndex);
+		ListenerList->Listeners.RemoveAt(MatchIndex);
 	}
 	
 	if (ListenerList->Listeners.IsEmpty())
@@ -64,30 +64,37 @@ void UAdaAwaitSubsystem::NotifyConditionMet(const FGameplayTag ConditionTag)
 	
 	SatisfiedConditions.AddTag(ConditionTag);
 	
-	const FListenerList* ListenerList = ListenerMap.Find(ConditionTag);
-	if (ListenerList != nullptr)
+	// A callback can register or unregister anything, so take one listener at a time and look the list up again after each. This always ends,
+	// because a met condition can't gain listeners.
+	while (FListenerList* const ListenerList = ListenerMap.Find(ConditionTag))
 	{
-		for (const FListenerData& Listener : ListenerList->Listeners)
+		const FListenerData Listener = MoveTemp(ListenerList->Listeners[0]);
+		ListenerList->Listeners.RemoveAt(0);
+
+		// Empty lists are never left in the map.
+		if (ListenerList->Listeners.IsEmpty())
 		{
-			Listener.Callback();
+			ListenerMap.Remove(ConditionTag);
 		}
-	
-		ListenerMap.Remove(ConditionTag);
+
+		Listener.Callback();
 	}
-	
-	if (const FGameplayTagContainer* const TagDependencies = PrimaryConditionMap.Find(ConditionTag))
+
+	// Taken out of the map, as meeting a dependent condition calls its listeners, which can register more. This comes after our own listeners,
+	// so they can still add sub-conditions to a dependent condition before it's met.
+	FGameplayTagContainer DependentConditions;
+	PrimaryConditionMap.RemoveAndCopyValue(ConditionTag, DependentConditions);
+
+	for (const FGameplayTag& DependentTag : DependentConditions)
 	{
-		for (const FGameplayTag& DependencyTag : *TagDependencies)
+		FGameplayTagContainer* const DependentSubConditions = SubConditionMap.Find(DependentTag);
+		A_ENSURE_RET(DependentSubConditions != nullptr, void());
+
+		DependentSubConditions->RemoveTag(ConditionTag);
+
+		if (DependentSubConditions->IsEmpty())
 		{
-			FGameplayTagContainer* const DependencySubConditions = SubConditionMap.Find(DependencyTag);
-			A_ENSURE_RET(DependencySubConditions != nullptr, void());
-			
-			DependencySubConditions->RemoveTag(ConditionTag);
-			
-			if (DependencySubConditions->IsEmpty())
-			{
-				NotifyConditionMet(DependencyTag);
-			}
+			NotifyConditionMet(DependentTag);
 		}
 	}
 }
@@ -105,14 +112,16 @@ void UAdaAwaitSubsystem::RegisterSubConditions(const FGameplayTag ConditionTag, 
 		return;
 	}
 	
-	uint8 MetConditionCount = 0;
+	// Only these are stored: a met sub-condition is never notified again, so it would never be checked off.
+	FGameplayTagContainer UnmetSubConditions;
 	for (const FGameplayTag& DependencyTag : SubConditions)
 	{
 		if (SatisfiedConditions.HasTagExact(DependencyTag))
 		{
-			MetConditionCount++;
 			continue;
 		}
+		
+		UnmetSubConditions.AddTag(DependencyTag);
 		
 		if (FGameplayTagContainer* Dependencies = PrimaryConditionMap.Find(DependencyTag))
 		{
@@ -124,7 +133,7 @@ void UAdaAwaitSubsystem::RegisterSubConditions(const FGameplayTag ConditionTag, 
 		}
 	}
 	
-	if (MetConditionCount == SubConditions.Num())
+	if (UnmetSubConditions.IsEmpty())
 	{
 		UE_LOG(LogAdaAwaitSubsystem, Error, TEXT("%hs: All subconditions for condition %s have already succeeded prior to registration."), __FUNCTION__, *ConditionTag.ToString());
 		return;
@@ -132,11 +141,11 @@ void UAdaAwaitSubsystem::RegisterSubConditions(const FGameplayTag ConditionTag, 
 	
 	if (FGameplayTagContainer* ExistingSubConditions = SubConditionMap.Find(ConditionTag))
 	{
-		ExistingSubConditions->AppendTags(SubConditions);
+		ExistingSubConditions->AppendTags(UnmetSubConditions);
 	}
 	else
 	{
-		SubConditionMap.Add(ConditionTag, SubConditions);
+		SubConditionMap.Add(ConditionTag, MoveTemp(UnmetSubConditions));
 	}
 }
 
