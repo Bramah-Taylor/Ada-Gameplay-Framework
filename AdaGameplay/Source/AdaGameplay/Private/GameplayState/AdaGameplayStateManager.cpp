@@ -8,6 +8,7 @@
 #include "Curves/CurveFloat.h"
 
 #include "Simulation/AdaTickManager.h"
+#include "GameplayState/AdaGameplaySettings.h"
 #include "GameplayState/AdaGameplayStateComponent.h"
 #include "Debug/AdaAssertionMacros.h"
 #include "GameplayState/AdaAttributeSet.h"
@@ -106,7 +107,7 @@ const UCurveFloat* UAdaGameplayStateManager::GetCurveForModifier(const FGameplay
 	const UDataRegistrySubsystem* const DataRegistrySubsystem = UDataRegistrySubsystem::Get();
 	A_ENSURE_RET(IsValid(DataRegistrySubsystem), nullptr);
 	
-	const FAdaAttributeCurveModifierRow* const CurveModifierRow = DataRegistrySubsystem->GetCachedItem<FAdaAttributeCurveModifierRow>({CurveModifierRegistry, CurveTag.GetTagName()});
+	const FAdaAttributeCurveModifierRow* const CurveModifierRow = DataRegistrySubsystem->GetCachedItem<FAdaAttributeCurveModifierRow>({GetDefault<UAdaGameplaySettings>()->CurveModifierRegistry, CurveTag.GetTagName()});
 	A_ENSURE_RET(CurveModifierRow, nullptr);
 
 	return CurveModifierRow->Curve;
@@ -117,7 +118,7 @@ const FAdaAttributeSet* UAdaGameplayStateManager::GetAttributeSet(const FGamepla
 	const UDataRegistrySubsystem* const DataRegistrySubsystem = UDataRegistrySubsystem::Get();
 	A_ENSURE_RET(IsValid(DataRegistrySubsystem), nullptr);
 
-	const FAdaAttributeSet* const AttributeSetRow = DataRegistrySubsystem->GetCachedItem<FAdaAttributeSet>({AttributeSetRegistry, SetTag.GetTagName()});
+	const FAdaAttributeSet* const AttributeSetRow = DataRegistrySubsystem->GetCachedItem<FAdaAttributeSet>({GetDefault<UAdaGameplaySettings>()->AttributeSetRegistry, SetTag.GetTagName()});
 	A_ENSURE_RET(AttributeSetRow, nullptr);
 
 	return AttributeSetRow;

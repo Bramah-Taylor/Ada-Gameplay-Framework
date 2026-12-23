@@ -4,7 +4,6 @@
 
 #include "GameplayTagContainer.h"
 #include "Components/ActorComponent.h"
-#include "DataRegistryId.h"
 #include "UObject/ObjectKey.h"
 
 #include "AdaGameplayStateManager.generated.h"
@@ -48,13 +47,6 @@ protected:
 	void IncrementTickCounter();
 
 	void OnStatusEffectDefsLoaded();
-
-protected:
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
-	FDataRegistryType CurveModifierRegistry = "CurveModifiers";
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
-	FDataRegistryType AttributeSetRegistry = "AttributeSets";
 
 private:
 	struct FTickBucket
